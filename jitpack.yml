@@ -1,0 +1,4 @@
+jdk:
+  - openjdk21
+install:
+  - ./gradlew -Pmatchmates.version=$VERSION :matchmates-api:publishToMavenLocal :matchmates-sdk:publishToMavenLocal :matchmates-mock:publishToMavenLocal
