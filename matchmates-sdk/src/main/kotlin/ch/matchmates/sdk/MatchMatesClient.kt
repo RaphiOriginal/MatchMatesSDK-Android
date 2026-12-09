@@ -229,7 +229,15 @@ public class MatchMatesClient(
     }
 
     private fun api(code: String?): DefaultApi {
-        val client = http.newBuilder().apply { interceptors().add(0, HeadersInterceptor(configuration, code)) }.build()
+        val client = http.newBuilder().apply {
+            // Logging first, so it never sees the group code. The headers go after the app's own
+            // interceptors (an HttpLoggingInterceptor there cannot log the code either), but before
+            // an interceptor that answers requests itself, such as the mock server.
+            val interceptors = interceptors()
+            val terminal = interceptors.indexOfFirst { it is MatchMatesServerInterceptor }
+            interceptors.add(if (terminal >= 0) terminal else interceptors.size, HeadersInterceptor(configuration, code))
+            interceptors.add(0, LoggingInterceptor(configuration))
+        }.build()
         return DefaultApi(basePath = configuration.serverUrl.trimEnd('/'), client = client)
     }
 
@@ -274,6 +282,12 @@ public class MatchMatesClient(
         }
     }
 }
+
+/**
+ * An interceptor that answers requests itself instead of sending them, like the mock server.
+ * [MatchMatesClient] adds its headers right before it.
+ */
+public interface MatchMatesServerInterceptor : Interceptor
 
 internal class UntrustedHostException(val host: String) : IOException("Refusing to send the group code to $host.")
 

@@ -13,6 +13,7 @@ import ch.matchmates.api.models.ResultResponse
 import ch.matchmates.api.models.SpieltagDetail
 import ch.matchmates.api.models.SpieltagList
 import ch.matchmates.sdk.MatchMatesClient
+import ch.matchmates.sdk.MatchMatesServerInterceptor
 import ch.matchmates.sdk.SemanticVersion
 import ch.matchmates.sdk.SetScore
 import ch.matchmates.sdk.SpieltagStatus
@@ -104,7 +105,11 @@ public class MockMatchMatesServer {
     private var state = State()
 
     /** Pass to `MatchMatesClient(…, httpClient = server.httpClient)`. */
-    public val httpClient: OkHttpClient = OkHttpClient.Builder().addInterceptor(Interceptor { handle(it.request()) }).build()
+    public val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(object : MatchMatesServerInterceptor {
+            override fun intercept(chain: Interceptor.Chain) = handle(chain.request())
+        })
+        .build()
 
     // Scenario controls
 
