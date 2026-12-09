@@ -42,8 +42,8 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.RaphiOriginal.MatchMatesSDK-Android:matchmates-sdk:0.1.0")
-    debugImplementation("com.github.RaphiOriginal.MatchMatesSDK-Android:matchmates-mock:0.1.0") // optional
+    implementation("com.github.RaphiOriginal.MatchMatesSDK-Android:matchmates-sdk:0.2.0")
+    debugImplementation("com.github.RaphiOriginal.MatchMatesSDK-Android:matchmates-mock:0.2.0") // optional
 }
 ```
 
