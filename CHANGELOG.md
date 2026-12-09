@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The project follows
 [semantic versioning](https://semver.org); while the API contract is still marked draft it stays
 at 0.x, so a minor version may contain breaking changes.
 
+## Unreleased
+
+- Request log: one Logcat line per request (tag `MatchMates`) with method, path, status, error
+  `code`, duration, `upload_id`, and from upload answers `replayed`, `evaluated: false`
+  and `Retry-After`; never the group code or bodies.
+  `MatchMatesConfiguration.logsRequests` turns it off, `requestLogHandler` hands every
+  `MatchMatesRequestLog` to the app.
+- `X-Group-Code` is now added after the app's own interceptors, so an `HttpLoggingInterceptor`
+  passed in with `httpClient` cannot log it. New `MatchMatesServerInterceptor` marks interceptors
+  that answer requests themselves (used by the mock server).
+
 ## 0.1.0 – 2026-12-08
 
 First release, feature-equal with the iOS SDK 0.1.0.

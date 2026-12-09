@@ -16,6 +16,13 @@ public data class MatchMatesConfiguration(
     public val appBuild: String,
     /** Hosts allowed to receive the group code. Defaults to matchmates.ch and its subdomains. */
     public val trustedHosts: Set<String> = setOf("matchmates.ch"),
+    /**
+     * Writes one line per request to Logcat (tag `MatchMates`): method, path, status, error `code`,
+     * duration and `upload_id`. Never the group code or any body.
+     */
+    public val logsRequests: Boolean = true,
+    /** Called with every request, for example to keep the last uploads in the app's own diagnostics. */
+    public val requestLogHandler: ((MatchMatesRequestLog) -> Unit)? = null,
 ) {
     /** `RacketSports/<version> (<build>)` */
     public val userAgent: String get() = "$appName/$appVersion ($appBuild)"

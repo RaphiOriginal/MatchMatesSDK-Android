@@ -109,6 +109,38 @@ client.wipeAllData(queue)                               // logout / reset: every
 A 404 `group_not_found` removes only the group whose code was rejected. Queued uploads keep the
 group they were recorded in; uploads of a removed group fail with `MatchMatesError.UnknownGroup`.
 
+### Request log
+
+Every request writes one line to Logcat with tag `MatchMates`:
+
+```
+GET /spieltage?status=active → 200 (84 ms)
+PUT /matches/<id>/result → 409 conflict (182 ms, upload_id <uuid>, 364 B)
+PUT /matches/<id>/result → 200 (95 ms, upload_id <uuid>, 364 B, replayed)
+PUT /matches/<id>/details → 200 (140 ms, upload_id <uuid>, 18034 B, not evaluated)
+GET /group → 429 rate_limited (40 ms, retry after 5 s)
+PUT /matches/<id>/details → failed: offline (UnknownHostException) (3 ms, upload_id <uuid>, 18034 B)
+```
+
+Successful requests are logged with `Log.i`, failures with `Log.w`. A line holds only the method,
+the path with Spieltag and match ids, the status, the error `code`, the duration, the `upload_id`
+and the body size: never the group code, a body or a player name. Read them with
+`adb logcat -s MatchMates`. For uploads it also says whether the server answered `replayed` or `not evaluated`, and for a
+429 how long to wait (`retry after`).
+
+```kotlin
+val configuration = MatchMatesConfiguration.fromContext(context).copy(
+    logsRequests = false,                                // turn Logcat off
+    requestLogHandler = { entry ->                       // or keep entries yourself
+        if (entry.isFailure) diagnostics += entry.toString()
+    },
+)
+```
+
+If you pass your own `OkHttpClient` with an `HttpLoggingInterceptor` (`addInterceptor`), it runs
+before the SDK adds `X-Group-Code`, so it never logs the code. A *network* interceptor
+(`addNetworkInterceptor`) would see it: call `redactHeader("X-Group-Code")` on it.
+
 ### Testing against the mock server
 
 ```kotlin
@@ -151,6 +183,7 @@ only to `matchmates.ch` over HTTPS and needs no user account.
 | Point protocol (start time, time and winner of every point, server) | Sent to and stored by `matchmates.ch` | Statistics for the group |
 | App name, version and build | `User-Agent` and `source_version` | Compatibility check (`min_client`) |
 | IP address | Seen by `matchmates.ch` with every request | Inherent to HTTP; rate limiting |
+| Request log: method, path with ids, status, duration, `upload_id` | Logcat on the device | Diagnosing uploads; never sent |
 
 MatchMates uses this data only for the statistics of the group and does not pass it on; an
 anonymised evaluation across all groups is allowed.
