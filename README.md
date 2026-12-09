@@ -116,13 +116,17 @@ Every request writes one line to Logcat with tag `MatchMates`:
 ```
 GET /spieltage?status=active → 200 (84 ms)
 PUT /matches/<id>/result → 409 conflict (182 ms, upload_id <uuid>, 364 B)
+PUT /matches/<id>/result → 200 (95 ms, upload_id <uuid>, 364 B, replayed)
+PUT /matches/<id>/details → 200 (140 ms, upload_id <uuid>, 18034 B, not evaluated)
+GET /group → 429 rate_limited (40 ms, retry after 5 s)
 PUT /matches/<id>/details → failed: offline (UnknownHostException) (3 ms, upload_id <uuid>, 18034 B)
 ```
 
 Successful requests are logged with `Log.i`, failures with `Log.w`. A line holds only the method,
 the path with Spieltag and match ids, the status, the error `code`, the duration, the `upload_id`
 and the body size: never the group code, a body or a player name. Read them with
-`adb logcat -s MatchMates`.
+`adb logcat -s MatchMates`. For uploads it also says whether the server answered `replayed` or `not evaluated`, and for a
+429 how long to wait (`retry after`).
 
 ```kotlin
 val configuration = MatchMatesConfiguration.fromContext(context).copy(

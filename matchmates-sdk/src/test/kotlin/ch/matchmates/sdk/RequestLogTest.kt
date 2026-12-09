@@ -91,4 +91,36 @@ class RequestLogTest {
         assertEquals(listOf<String?>(null), seen)
         assertTrue(server.requestLog.single().sentGroupCode, "the mock still receives the code")
     }
+
+    @Test
+    fun uploadAnswersAndRateLimitsAreLogged() = runTest {
+        val server = MockMatchMatesServer()
+        val client = client(server)
+        client.connect(DEMO_CODE)
+        val match = client.spieltag(ACTIVE_ID).rounds[0].matches[0]
+
+        val result = ResultSubmission(match, listOf(SetScore(6, 4)))
+        client.upload(result)
+        client.upload(result)
+        val puts = log.filter { it.method == "PUT" }
+        assertEquals(listOf<Boolean?>(false, true), puts.map { it.replayed })
+        assertTrue("replayed" in puts[1].toString())
+        assertFalse("replayed" in puts[0].toString())
+
+        server.rateLimitNext()
+        assertError(MatchMatesError.RateLimited(5)) { client.group() }
+        val limited = log.last()
+        assertEquals(MatchMatesRequestLog.Outcome.Answered(429, "rate_limited"), limited.outcome)
+        assertEquals(5, limited.retryAfterSeconds)
+        assertTrue(limited.toString().endsWith("retry after 5 s)"))
+    }
+
+    @Test
+    fun unevaluatedDetailsAreMarked() {
+        val entry = MatchMatesRequestLog(
+            method = "PUT", path = "/matches/m1/details", outcome = MatchMatesRequestLog.Outcome.Answered(200),
+            durationMillis = 12, uploadId = "u1", requestBytes = 900, replayed = false, evaluated = false,
+        )
+        assertEquals("PUT /matches/m1/details → 200 (12 ms, upload_id u1, 900 B, not evaluated)", entry.toString())
+    }
 }

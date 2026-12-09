@@ -7,7 +7,8 @@ at 0.x, so a minor version may contain breaking changes.
 ## Unreleased
 
 - Request log: one Logcat line per request (tag `MatchMates`) with method, path, status, error
-  `code`, duration and `upload_id`; never the group code or bodies.
+  `code`, duration, `upload_id`, and from upload answers `replayed`, `evaluated: false`
+  and `Retry-After`; never the group code or bodies.
   `MatchMatesConfiguration.logsRequests` turns it off, `requestLogHandler` hands every
   `MatchMatesRequestLog` to the app.
 - `X-Group-Code` is now added after the app's own interceptors, so an `HttpLoggingInterceptor`

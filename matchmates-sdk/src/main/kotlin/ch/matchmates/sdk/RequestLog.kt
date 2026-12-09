@@ -3,6 +3,8 @@ package ch.matchmates.sdk
 import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -26,6 +28,12 @@ public data class MatchMatesRequestLog(
     public val uploadId: String? = null,
     /** Size of the request body in bytes, if any. */
     public val requestBytes: Long? = null,
+    /** Upload answers: `true` when the server had already stored this `upload_id`. */
+    public val replayed: Boolean? = null,
+    /** Details answers: `false` when the protocol was stored but its format is not evaluated yet. */
+    public val evaluated: Boolean? = null,
+    /** 429 answers: seconds to wait, from `Retry-After` or the body's `retry_after`. */
+    public val retryAfterSeconds: Int? = null,
 ) {
     public sealed interface Outcome {
         /** The server answered. [errorCode] is the machine-readable `code` of an error response. */
@@ -47,6 +55,9 @@ public data class MatchMatesRequestLog(
             add("$durationMillis ms")
             uploadId?.let { add("upload_id $it") }
             requestBytes?.let { add("$it B") }
+            if (replayed == true) add("replayed")
+            if (evaluated == false) add("not evaluated")
+            retryAfterSeconds?.let { add("retry after $it s") }
         }
         val result = when (outcome) {
             is Outcome.Answered -> listOfNotNull(outcome.status.toString(), outcome.errorCode).joinToString(" ")
@@ -86,10 +97,30 @@ internal class LoggingInterceptor(private val configuration: MatchMatesConfigura
             emit(MatchMatesRequestLog(request.method, path, MatchMatesRequestLog.Outcome.Failed(reason(e)), elapsed(), uploadId, bytes))
             throw e
         }
-        val errorCode = if (response.isSuccessful) null else {
-            runCatching { stringField(response.peekBody(INSPECTED_BODY_LIMIT).string(), "code") }.getOrNull()
-        }
-        emit(MatchMatesRequestLog(request.method, path, MatchMatesRequestLog.Outcome.Answered(response.code, errorCode), elapsed(), uploadId, bytes))
+        // Only upload answers and errors are read: they are small and hold the flags we log.
+        val fields = if (!response.isSuccessful || request.method == "PUT") {
+            runCatching { json.parseToJsonElement(response.peekBody(INSPECTED_BODY_LIMIT).string()).jsonObject }.getOrNull()
+        } else null
+        fun field(key: String) = fields?.get(key) as? JsonPrimitive
+        val retryAfter = if (response.code == 429) {
+            response.header("Retry-After")?.trim()?.toIntOrNull() ?: field("retry_after")?.intOrNull
+        } else null
+        emit(
+            MatchMatesRequestLog(
+                method = request.method,
+                path = path,
+                outcome = MatchMatesRequestLog.Outcome.Answered(
+                    response.code,
+                    if (response.isSuccessful) null else field("code")?.takeIf { it.isString }?.content,
+                ),
+                durationMillis = elapsed(),
+                uploadId = uploadId,
+                requestBytes = bytes,
+                replayed = if (response.isSuccessful) field("replayed")?.booleanOrNull else null,
+                evaluated = if (response.isSuccessful) field("evaluated")?.booleanOrNull else null,
+                retryAfterSeconds = retryAfter,
+            ),
+        )
         return response
     }
 
